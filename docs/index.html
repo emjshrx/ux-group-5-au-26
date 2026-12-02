@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exchange Course Planner – Prototype</title>
+<style>
+  :root {
+    --navy: #0c1f4d;
+    --bg: #e6e6e6;
+    --green: #5b9140;
+    --steel: #2e5d7d;
+    --text: #111;
+    --muted: #444;
+    --piece-border: #d6d6d6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Verdana, "Segoe UI", Tahoma, sans-serif;
+    background: #2b2f3a;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center; gap: 32px;
+    padding: 24px;
+  }
+  .phone {
+    width: 390px; height: 780px;
+    background: var(--bg);
+    border-radius: 44px;
+    border: 10px solid #111;
+    box-shadow: 0 30px 80px rgba(0,0,0,.5);
+    overflow: hidden;
+    position: relative;
+    display: flex; flex-direction: column;
+  }
+  header {
+    background: var(--navy); color: #fff;
+    height: 84px; flex-shrink: 0;
+    display: flex; align-items: flex-end; gap: 10px;
+    padding: 0 20px 18px;
+    font-weight: bold; font-size: 22px;
+  }
+  header .back {
+    background: none; border: none; color: #fff; font-size: 22px; cursor: pointer;
+    display: none; line-height: 1;
+  }
+  header .back.show { display: inline; }
+  main {
+    flex: 1; overflow-y: auto; position: relative; scrollbar-width: none;
+    padding: 18px 18px 90px;
+  }
+  .screen { display: none; min-height: 100%; animation: fade .2s ease; }
+  .screen.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px);} to { opacity: 1; transform: none; } }
+
+  /* Bottom nav */
+  nav.tabs {
+    position: absolute; left: 14px; right: 14px; bottom: 10px;
+    background: #fff; border-radius: 12px;
+    display: flex; justify-content: space-around;
+    padding: 8px 4px 6px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  }
+  nav.tabs button {
+    background: none; border: none; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font: bold 10px Verdana, sans-serif; color: #000;
+    padding: 2px 6px; border-radius: 8px;
+  }
+  nav.tabs button svg { width: 32px; height: 32px; stroke: #000; }
+  nav.tabs button.active, nav.tabs button.active svg { color: var(--steel); stroke: var(--steel); }
+  nav.tabs button:hover { background: #f1f4f8; }
+
+  h2 { font-size: 19px; margin: 6px 4px 12px; }
+  .card { background: #fff; border-radius: 22px; padding: 18px; }
+
+  /* Home */
+  .overview { display: flex; justify-content: space-around; text-align: center; margin-bottom: 22px; }
+  .overview h3 { font-size: 17px; margin-bottom: 10px; }
+  .overview p { font-size: 13px; line-height: 1.35; }
+  .ok { color: #5b8c32; } .warn { color: #c0281e; }
+  .reg-list { min-height: 270px; display: flex; flex-direction: column; }
+  .reg-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 6px; border-radius: 10px; cursor: pointer;
+  }
+  .reg-item:hover { background: #f4f4f4; }
+  .reg-item b { font-size: 15px; display: block; }
+  .reg-item small { font-size: 11px; }
+  .badge { font-size: 11px; padding: 4px 0; width: 90px; text-align: center; border-radius: 3px; flex-shrink: 0; }
+  .badge.approved { background: #dcefd2; }
+  .badge.pending { background: #fff23a; }
+  .plus {
+    margin: auto auto 0; font-size: 46px; color: #8cc152; background: none; border: none;
+    cursor: pointer; line-height: 1; padding: 6px 18px; border-radius: 12px;
+  }
+  .plus:hover { background: #f0f7ea; }
+
+  /* Find courses */
+  .search {
+    width: 100%; height: 44px; border-radius: 8px; border: 1px solid #ddd;
+    padding: 0 12px; font-size: 15px; font-family: inherit; outline: none;
+  }
+  .search:focus { border-color: var(--steel); }
+  .filters { display: flex; justify-content: space-between; margin: 10px 0; }
+  .filter {
+    width: 108px; height: 36px; border-radius: 6px; border: 1px solid #d0d0d0;
+    background: #ececec; color: #888; font: bold 12px Verdana, sans-serif; cursor: pointer;
+    line-height: 1.1;
+  }
+  .filter.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .divider { height: 5px; background: #c4c4c4; border-radius: 3px; margin-bottom: 14px; }
+  .pairs { display: flex; flex-direction: column; gap: 12px; }
+  .pair { display: flex; justify-content: space-between; cursor: pointer; border-radius: 12px; transition: transform .12s; }
+  .pair:hover { transform: scale(1.02); }
+  .col { display: flex; flex-direction: column; gap: 8px; width: 46%; }
+  .empty { text-align: center; margin-top: 90px; font-weight: bold; font-size: 15px; }
+  .empty .tri { margin: 0 auto 14px; width: 90px; }
+
+  /* Puzzle pieces */
+  .piece {
+    position: relative; background: #fff; border: 1px solid var(--piece-border);
+    border-radius: 12px; min-height: 92px; padding: 10px 12px 10px 14px;
+    display: flex; flex-direction: column; flex: 1;
+  }
+  .piece b { font-size: 12px; color: #333; line-height: 1.2; }
+  .piece small { font-size: 7px; color: #333; margin-top: 2px; }
+  .piece .ects { margin-top: auto; font-size: 8px; font-weight: bold; color: #333; padding-top: 8px; }
+  .piece.left { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-width: 1px; }
+  .piece.left::after {   /* socket */
+    content: ""; position: absolute; right: -1px; top: 50%; width: 32px; height: 40px;
+    transform: translateY(-50%); background: var(--bg);
+    border: 1px solid var(--piece-border); border-right: none;
+    border-radius: 22px 0 0 22px;
+  }
+  .piece.right { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 18px; }
+  .piece.right::before { /* knob */
+    content: ""; position: absolute; left: -32px; top: 50%; width: 33px; height: 40px;
+    transform: translateY(-50%); background: inherit;
+    border: 1px solid var(--piece-border); border-right: none;
+    border-radius: 22px 0 0 22px;
+  }
+  .piece.missing { background: transparent; border: 1.5px dashed #222; }
+  .piece.missing::after, .piece.missing::before { border: 1.5px dashed #222; }
+  .piece.missing.right::before { border-right: none; background: var(--bg); }
+  .piece.missing.left::after { border-right: none; }
+  .piece.stacked { box-shadow: 5px -4px 0 -1px #fff, 5px -4px 0 0 var(--piece-border), 10px -8px 0 -1px #fff, 10px -8px 0 0 var(--piece-border); }
+  .piece.green { background: var(--green); border-color: #4a7a33; }
+  .piece.green b, .piece.green small, .piece.green .ects { color: #fff; }
+  .piece.green.left::after { background: var(--green); border-color: rgba(255,255,255,.7); }
+  .piece.green.right::before { border-color: rgba(255,255,255,.7); }
+
+  /* Details */
+  .detail-head { display: flex; justify-content: center; margin: 4px 0 16px; }
+  .detail-head .col { width: 140px; }
+  .detail-head .piece { min-height: 82px; }
+  .detail-head .piece.missing b { font-size: 12px; text-align: center; margin: auto; }
+  .detail-head .piece.missing.left b { padding-right: 22px; }
+  .detail-head .piece.missing.right b { padding-left: 10px; }
+  .note { text-align: center; font-weight: bold; font-size: 12px; margin: -6px 10px 12px; }
+  .info { margin-bottom: 12px; padding: 14px 22px; }
+  .info .row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+  .info .row span:first-child { font-weight: bold; }
+  .noeq { text-align: center; font-weight: bold; font-size: 14px; line-height: 1.6; padding: 26px 0; }
+  .syllabi { display: flex; padding: 0; overflow: hidden; }
+  .syllabi > div { flex: 1; padding: 16px 12px; font-size: 12px; }
+  .syllabi > div + div { border-left: 10px solid #eee; }
+  .syllabi h4 { text-align: center; font-size: 13px; margin-bottom: 8px; }
+  .syllabi ul { padding-left: 16px; line-height: 1.8; margin-bottom: 10px; }
+  .syllabi p { text-align: center; line-height: 1.5; }
+
+  /* Selection */
+  .selection { position: relative; height: 100%; }
+  .sel-hint { font-size: 12px; text-align: center; line-height: 1.5; margin: 0 6px 12px; }
+  .sel-search { height: 38px; font-size: 14px; margin-bottom: 10px; }
+  .tray .drag-src .piece { min-height: 72px; }
+  .info h5 { font-size: 12px; color: var(--steel); margin-bottom: 4px; }
+  .board { display: flex; justify-content: space-between; align-items: center; min-height: 96px; }
+  .board.mirror { flex-direction: row-reverse; }
+  .b-anchor, .b-slot { width: 46%; display: flex; flex-direction: column; gap: 8px; }
+  .b-anchor .piece, .drag-src .piece { min-height: 84px; }
+  .b-slot { border-radius: 14px; transition: background .15s, box-shadow .15s; }
+  .b-slot.hot { background: rgba(91,145,64,.18); box-shadow: 0 0 0 3px var(--green); }
+  .b-slot.hot .piece.missing { border-color: var(--green); }
+  .b-slot .piece.missing b { color: #666; font-size: 11px; }
+  .b-slot .more .piece { min-height: 44px; border-radius: 12px; padding-left: 14px; }
+  .b-slot .more .piece::before, .b-slot .more .piece::after { display: none; }
+  .b-slot .more .piece b { margin: auto; }
+  .drag-src { display: flex; touch-action: none; cursor: grab; user-select: none; }
+  .drag-src.lifted { opacity: .25; }
+  .ghost {
+    position: fixed; z-index: 1000; pointer-events: none; display: flex;
+    transform: scale(1.06) rotate(-2deg); filter: drop-shadow(0 12px 18px rgba(0,0,0,.3));
+  }
+  .ghost.returning { transition: left .2s ease, top .2s ease, transform .2s ease; transform: none; }
+  .snap { animation: snap .35s ease; }
+  @keyframes snap { 0% { transform: translateX(14px) scale(1.08); } 60% { transform: translateX(-3px); } 100% { transform: none; } }
+  .tray-label { font-size: 12px; font-weight: bold; color: #555; margin: 16px 4px 8px; display: flex; gap: 8px; align-items: center; }
+  .tray-label::after { content: ""; flex: 1; height: 3px; background: #c9c9c9; border-radius: 2px; }
+  .tray { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 40px; min-height: 84px; }
+  .tray .empty-tray { grid-column: 1 / -1; text-align: center; font-size: 12px; color: #777; align-self: center; }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+  .confirm {
+    display: block; margin: 14px auto 0; min-width: 190px; height: 50px; border-radius: 8px; padding: 0 18px;
+    background: var(--steel); color: #fff; border: 1.5px solid #12263a; font-size: 14px; cursor: pointer;
+  }
+  .confirm:hover { filter: brightness(1.1); }
+  .change {
+    display: block; margin: -6px auto 14px; background: none; border: 1.5px solid var(--steel);
+    color: var(--steel); border-radius: 16px; padding: 5px 14px; font: bold 11px Verdana, sans-serif; cursor: pointer;
+  }
+  .change:hover { background: var(--steel); color: #fff; }
+  .syllabi h5 { font-size: 11px; text-align: center; margin: 4px 0 6px; color: #555; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%);
+    background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 12px;
+    opacity: 0; pointer-events: none; transition: opacity .2s; width: 300px; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+
+  .help { color: #cdd3dd; max-width: 260px; font-size: 13px; line-height: 1.6; }
+  .help h1 { font-size: 18px; color: #fff; margin-bottom: 10px; }
+  .help li { margin-left: 18px; }
+  .help label { display: flex; gap: 8px; align-items: center; margin-top: 14px; cursor: pointer; }
+  @media (max-width: 760px) { .help { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+  <header><button class="back" id="back" aria-label="Back">&#8249;</button><span id="title">Home</span></header>
+  <main id="main">
+
+    <section class="screen" id="screen-home">
+      <h2>Semester Overview</h2>
+      <div class="card overview">
+        <div><h3>USI</h3><p><b>18</b> ECTS<br><b>3</b> Courses<br><span class="ok"><b>0</b> Tasks Pending</span></p></div>
+        <div><h3>Home Uni</h3><p><b>12</b> ECTS<br><b>4</b> Courses<br><span class="warn"><b>1</b> Tasks Pending</span></p></div>
+      </div>
+      <h2>USI Registered Courses</h2>
+      <div class="card reg-list" id="reg-list"></div>
+    </section>
+
+    <section class="screen" id="screen-find">
+      <input class="search" id="search" placeholder="Search courses…" autocomplete="off">
+      <div class="filters">
+        <button class="filter" data-filter="usi">USI</button>
+        <button class="filter" data-filter="home">Home<br>University</button>
+      </div>
+      <div class="divider"></div>
+      <div class="pairs" id="pairs"></div>
+    </section>
+
+    <section class="screen" id="screen-details"><div class="scroll-area" id="details"></div></section>
+
+    <section class="screen" id="screen-select">
+      <div class="selection">
+        <p class="sel-hint" id="sel-hint"></p>
+        <div id="sel-board"></div>
+        <p class="tray-label" id="tray-label"></p>
+        <input class="search sel-search" id="sel-search" placeholder="Search courses…" autocomplete="off">
+        <div class="tray" id="sel-tray"></div>
+        <button class="confirm" id="confirm">CONFIRM</button>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-na">
+      <div class="empty">
+        <svg class="tri" viewBox="0 0 100 88"><path d="M50 4 L96 84 H4 Z" fill="#f5c342" stroke="#f5c342" stroke-width="6" stroke-linejoin="round"/><path d="M38 42 L62 66 M62 42 L38 66" stroke="#fff" stroke-width="8"/></svg>
+        This page was not implemented yet.<br>
+        <span style="font-weight:normal;font-size:13px">Enjoy its presence and imagine what it would potentially do, if it would have worked. Thanks.</span>
+      </div>
+    </section>
+
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="home"><svg viewBox="0 0 32 32" fill="none" stroke-width="1.6"><path d="M3 15 16 4l13 11"/><path d="M7 12v16h18V12"/><path d="M13 28v-9h6v9"/></svg>Home</button>
+    <button data-tab="courses"><svg viewBox="0 0 32 32" fill="none" stroke-width="1.6"><path d="M3 7c4-2 9-2 13 1v19c-4-3-9-3-13-1z"/><path d="M29 7c-4-2-9-2-13 1v19c4-3 9-3 13-1z"/><path d="M19 12h6M19 16h6M19 20h4"/></svg>Courses</button>
+    <button data-tab="plan"><svg viewBox="0 0 32 32" fill="none" stroke-width="1.6"><rect x="4" y="6" width="24" height="22" rx="1"/><path d="M4 12h24M10 3v6M22 3v6M4 18h24M4 23h24M10 12v16M16 12v16M22 12v16"/></svg>Plan</button>
+    <button data-tab="exams"><svg viewBox="0 0 32 32" fill="none" stroke-width="1.6"><rect x="6" y="3" width="20" height="27" rx="1"/><path d="M9 9l2 2 3-3M9 16l2 2 3-3M9 23l2 2 3-3M17 10h6M17 17h6M17 24h6"/></svg>Exams</button>
+    <button data-tab="exchange"><svg viewBox="0 0 32 32" fill="none" stroke-width="1.6"><circle cx="14" cy="17" r="11"/><path d="M3 17h22M14 6c-4 4-4 18 0 22M14 6c4 4 4 18 0 22M5 11h18M5 23h18"/><path d="M18 8l12-5-3 6-6 2z" fill="#fff"/></svg>Exchange</button>
+  </nav>
+</div>
+
+<div class="help">
+  <h1>Interactive prototype</h1>
+  <ul>
+    <li>Tap <b>+</b> or <b>Courses</b> to find course equivalences.</li>
+    <li>Search (try <i>Calculus</i>) and toggle the <b>USI</b> / <b>Home University</b> filters.</li>
+    <li>Tap a puzzle pair, then <b>drag</b> a course piece into the slot to connect it. Drag it back out to disconnect. <b>Confirm</b> saves the match.</li>
+    <li>Use <b>Change match</b> on the details screen to pick a different course.</li>
+  </ul>
+</div>
+
+<script>
+const C = {
+  uxd: { name: "User Experience Design", faculty: "Faculty of Informatics", ects: 6,
+    lecture: "Mon: 10.00-12:00", room: "Red Building A23", exam: "Jan 16th, 2027", prereq: "None",
+    syllabus: ["User Interviews", "WAAD Design", "Real World Modelling", "Project Oriented"],
+    examDetails: "No written exam. One group project." },
+  fe: { name: "Front-End Interface Design", faculty: "Faculty of Software analysis", ects: 5,
+    lecture: "Mon: 10.00-12:00", room: "Red Building A23", exam: "Jan 16th, 2027", prereq: "None",
+    syllabus: ["WAAD Design", "Real World Modelling", "Graphic Design Fundamentals", "Project Oriented"],
+    examDetails: "Written exam for 30 points" },
+  cid: { name: "Concepts of Interactive Design", faculty: "Faculty of Arts", ects: 5,
+    lecture: "Tue: 14.00-16:00", room: "Blue Building B12", exam: "Jan 21st, 2027", prereq: "None",
+    syllabus: ["Interaction Patterns", "Prototyping", "Visual Design", "Studio Project"],
+    examDetails: "Portfolio review." },
+  aub: { name: "Analysis of User Behavior", faculty: "Faculty of Software analysis", ects: 5,
+    lecture: "Thu: 08.30-10:00", room: "Red Building A12", exam: "Jan 14th, 2027", prereq: "Statistics",
+    syllabus: ["User Interviews", "Usability Testing", "Analytics", "Research Methods"],
+    examDetails: "Written exam for 40 points" },
+  qi: { name: "Quantum Information", faculty: "Faculty of Physics", ects: 4,
+    lecture: "Wed: 10.00-12:00", room: "Green Building C3", exam: "Jan 22nd, 2027", prereq: "Linear Algebra",
+    syllabus: ["Qubits", "Entanglement", "Quantum Gates", "Algorithms"], examDetails: "Oral exam." },
+  la: { name: "Linear Algebra", faculty: "Faculty of Mathematics", ects: 3,
+    lecture: "Fri: 09.00-11:00", room: "Red Building A01", exam: "Jan 12th, 2027", prereq: "None",
+    syllabus: ["Vectors", "Matrices", "Eigenvalues", "Vector Spaces"], examDetails: "Written exam for 60 points" },
+  ec1: { name: "Extreme Calculus 1", faculty: "Faculty of Informatics", ects: 4,
+    lecture: "Mon: 10.00-12:00", room: "Red Building A22", exam: "Jan 19th, 2027", prereq: "None",
+    syllabus: ["More Math", "Math", "Real World Modelling", "Project Oriented"], examDetails: "Oral exam." },
+  dc: { name: "Discrete Calculus", faculty: "Faculty of Mechanical engineering", ects: 3,
+    syllabus: ["Discretism", "Real World Problems", "Graph Fundamentals", "Project Oriented"],
+    examDetails: "Written exam for 80 points" },
+  ec2: { name: "Extreme Calculus 2", faculty: "Faculty of Informatics", ects: 4,
+    lecture: "Mon: 10.00-12:00", room: "Red Building A23", exam: "Jan 16th, 2027", prereq: "None",
+    syllabus: ["User Interviews", "WAAD Design", "Real World Modelling", "Project Oriented"],
+    examDetails: "No written exam. One group project." },
+  mc5: { name: "Mediocre Calculus 5", faculty: "Faculty of Bioinformatics", ects: 2,
+    syllabus: ["Bio", "Chem", "Math", "Physics?"], examDetails: "3 exams. 33 points each." },
+  qc: { name: "Quantum Computing", faculty: "Faculty of Informatics", ects: 3,
+    lecture: "Wed: 13.30-15:00", room: "Red Building A21", exam: "Jan 18th, 2027", prereq: "Linear Algebra",
+    syllabus: ["Qubits", "Quantum Circuits", "Shor & Grover", "Error Correction"], examDetails: "Written exam for 50 points" },
+  ml: { name: "Machine Learning", faculty: "Faculty of Artificial Intelligence", ects: 6,
+    lecture: "Thu: 13.30-16:00", room: "Red Building A31", exam: "Jan 20th, 2027", prereq: "Linear Algebra",
+    syllabus: ["Regression", "Neural Networks", "Clustering", "Evaluation"], examDetails: "Written exam for 60 points" },
+};
+
+const USI_COURSES = ["uxd", "qc", "ml", "ec1", "ec2"];
+const HOME_COURSES = ["fe", "cid", "aub", "qi", "la", "dc", "mc5"];
+
+// usi = left column, home = right column. `anchor` is the fixed side; the user picks the other side from `candidates`.
+const PAIRS = [
+  { id: "uxd", anchor: "usi",  usi: ["uxd"], home: ["fe"], candidates: ["fe", "cid", "aub"] },
+  { id: "qc",  anchor: "usi",  usi: ["qc"],  home: [],     candidates: ["qi", "la", "dc"] },
+  { id: "ec1", anchor: "usi",  usi: ["ec1"], home: ["dc"], candidates: ["dc", "mc5", "la"] },
+  { id: "mc5", anchor: "home", usi: [],      home: ["mc5"], candidates: ["ec1", "ec2", "uxd"] },
+  { id: "ec2", anchor: "usi",  usi: ["ec2"], home: [],     candidates: ["dc", "mc5", "la"] },
+];
+
+const registered = [
+  { key: "uxd", status: "approved", pair: "uxd" },
+  { key: "qc",  status: "pending",  pair: "qc" },
+  { key: "ml",  status: "approved" },
+];
+
+const state = { stack: [], filters: { usi: false, home: false }, query: "" };
+const $ = id => document.getElementById(id);
+
+const TITLES = { home: "Home", find: "Find courses", details: "Course Details", select: "Course Selection", na: "Coming soon" };
+const TAB_FOR = { home: "home", find: "courses", details: "courses", select: "courses" };
+
+function show(screen, opts = {}) {
+  if (opts.reset) state.stack = [];
+  state.stack.push({ screen, ...opts });
+  render();
+}
+function back() { if (state.stack.length > 1) { state.stack.pop(); render(); } }
+
+function render() {
+  const cur = state.stack[state.stack.length - 1];
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === "screen-" + cur.screen));
+  $("title").textContent = cur.title || TITLES[cur.screen];
+  $("back").classList.toggle("show", state.stack.length > 1);
+  $("main").scrollTop = 0;
+  const tab = cur.tab || TAB_FOR[cur.screen];
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  if (cur.screen === "home") renderHome();
+  if (cur.screen === "find") renderFind();
+  if (cur.screen === "details") renderDetails(cur.pair);
+  if (cur.screen === "select") renderSelect(cur.pair);
+}
+
+function piece(key, side, extra = "") {
+  if (!key) return `<div class="piece ${side} missing ${extra}"><b>Not found</b></div>`;
+  const c = C[key];
+  return `<div class="piece ${side} ${extra}"><b>${c.name}</b><small>${c.faculty}</small><span class="ects">${c.ects} ETCS</span></div>`;
+}
+
+function renderHome() {
+  $("reg-list").innerHTML = registered.map((r, i) => `
+    <div class="reg-item" data-i="${i}">
+      <div><b>${C[r.key].name}</b><small>${C[r.key].faculty} – ${C[r.key].ects} ECTS</small></div>
+      <span class="badge ${r.status}">${r.status[0].toUpperCase() + r.status.slice(1)}</span>
+    </div>`).join("") + `<button class="plus" id="plus" title="Add course">+</button>`;
+  $("plus").onclick = () => show("find");
+  document.querySelectorAll(".reg-item").forEach(el => el.onclick = () => {
+    const r = registered[el.dataset.i];
+    if (r.pair) show("details", { pair: r.pair });
+    else toast(`${C[r.key].name}: no equivalence mapped yet in this prototype.`);
+  });
+}
+
+function matches(p) {
+  const q = state.query.trim().toLowerCase();
+  const keys = [...p.usi, ...p.home];
+  const isCalc = keys.some(k => C[k].name.toLowerCase().includes("calculus"));
+  if (!q && isCalc) return false; // default list shows design courses like the original
+  if (q && !keys.some(k => C[k].name.toLowerCase().includes(q) || C[k].faculty.toLowerCase().includes(q))) return false;
+  const { usi, home } = state.filters;
+  if (usi && home) return true;
+  if (usi) return p.usi.length > 0;
+  if (home) return p.home.length > 0;
+  return true;
+}
+
+function renderFind() {
+  $("search").value = state.query;
+  document.querySelectorAll(".filter").forEach(b => b.classList.toggle("on", state.filters[b.dataset.filter]));
+  const list = PAIRS.filter(matches);
+  if (!list.length) {
+    $("pairs").innerHTML = `<div class="empty">
+      <svg class="tri" viewBox="0 0 100 88"><path d="M50 4 L96 84 H4 Z" fill="#f5c342" stroke="#f5c342" stroke-width="6" stroke-linejoin="round"/><path d="M38 42 L62 66 M62 42 L38 66" stroke="#fff" stroke-width="8"/></svg>
+      Cannot find anything with<br>this combination of filters.</div>`;
+    return;
+  }
+  $("pairs").innerHTML = list.map(p => `
+    <div class="pair" data-id="${p.id}">
+      <div class="col">${p.usi.length ? p.usi.map(k => piece(k, "left")).join("") : piece(null, "left")}</div>
+      <div class="col">${p.home.length ? p.home.map(k => piece(k, "right")).join("") : piece(null, "right")}</div>
+    </div>`).join("");
+  document.querySelectorAll(".pair").forEach(el => el.onclick = () => openSelect(el.dataset.id));
+}
+
+function infoCard(c, label) {
+  return `<div class="card info">${label ? `<h5>${c.name}</h5>` : ""}
+    <div class="row"><span>Lecture</span><span>${c.lecture}</span></div>
+    <div class="row"><span>Room</span><span>${c.room}</span></div>
+    <div class="row"><span>Exam Dates</span><span>${c.exam}</span></div>
+    <div class="row"><span>Prerequisites</span><span>${c.prereq}</span></div></div>`;
+}
+function syllabusCol(keys) {
+  if (!keys.length) return `<div class="noeq" style="display:flex;align-items:center;justify-content:center">No Equivalence<br>Found</div>`;
+  return `<div>${keys.map(k => `${keys.length > 1 ? `<h5>${C[k].name}</h5>` : ""}
+    <h4>Syllabus</h4><ul>${C[k].syllabus.map(s => `<li>${s}</li>`).join("")}</ul>
+    <h4>Exam Details</h4><p>${C[k].examDetails}</p>`).join("<br>")}</div>`;
+}
+
+function renderDetails(id) {
+  const p = PAIRS.find(x => x.id === id);
+  const matched = p.usi.length && p.home.length;
+  const g = matched ? "green" : "";
+  const missingPiece = side => `<div class="piece ${side} missing"><b>No Equivalence Found</b></div>`;
+  let html = `<div class="detail-head">
+    <div class="col">${p.usi.length ? p.usi.map(k => piece(k, "left", g)).join("") : missingPiece("left")}</div>
+    <div class="col">${p.home.length ? p.home.map(k => piece(k, "right", g)).join("") : missingPiece("right")}</div></div>`;
+  if (p.home.length > 1) html += `<p class="note">This course requires multiple courses at exchange for equivalence</p>`;
+  if (p.usi.length > 1) html += `<p class="note">This course requires multiple USI courses for equivalence</p>`;
+  html += `<button class="change" id="change">${matched ? "Change match" : "Choose a match"}</button>`;
+  const withInfo = [...p.usi, ...p.home].filter(k => C[k].lecture);
+  html += withInfo.length ? withInfo.map(k => infoCard(C[k], withInfo.length > 1)).join("") : `<div class="card info noeq">No Equivalence<br>Found</div>`;
+  html += `<div class="card syllabi">${syllabusCol(p.usi)}${syllabusCol(p.home)}</div>`;
+  $("details").innerHTML = html;
+  $("change").onclick = () => openSelect(id);
+}
+
+function openSelect(id) {
+  const p = PAIRS.find(x => x.id === id);
+  const picked = [...(p.anchor === "usi" ? p.home : p.usi)];
+  $("sel-search").value = "";
+  show("select", { pair: id, picked, q: "", searchOnly: picked.length === 0 });
+}
+
+const sideOf = k => HOME_COURSES.includes(k) ? "home" : "usi";
+
+function renderSelect(id) {
+  const cur = state.stack[state.stack.length - 1];
+  const p = PAIRS.find(x => x.id === id);
+  const anchorUsi = p.anchor === "usi";
+  const anchorKey = anchorUsi ? p.usi[0] : p.home[0];
+  const aSide = anchorUsi ? "left" : "right", cSide = anchorUsi ? "right" : "left";
+  const linked = cur.picked.length > 0;
+  $("sel-hint").innerHTML = `Drag a ${anchorUsi ? "home university" : "USI"} course into the slot next to <b>${C[anchorKey].name}</b> to connect them. Drag it back out to disconnect.`;
+  const slot = cur.picked.map(k => `<div class="drag-src${k === cur.snap ? " snap" : ""}" data-k="${k}" data-attached="1">${piece(k, cSide, "green")}</div>`).join("")
+    + (linked
+      ? `<div class="more"><div class="piece ${cSide} missing"><b>+ drop another</b></div></div>`
+      : `<div class="piece ${cSide} missing"><b>Drop a course here</b></div>`);
+  $("sel-board").innerHTML = `
+    <div class="board ${anchorUsi ? "" : "mirror"}">
+      <div class="b-anchor">${piece(anchorKey, aSide, linked ? "green" : "")}</div>
+      <div class="b-slot" id="slot">${slot}</div>
+    </div>`;
+  cur.snap = null;
+  $("confirm").textContent = linked ? `CONFIRM MATCH (${cur.picked.length})` : "CONFIRM: NO EQUIVALENCE";
+  document.querySelectorAll("#sel-board .drag-src").forEach(el =>
+    el.addEventListener("pointerdown", e => startDrag(e, el, cur, id)));
+  renderTray(id);
+}
+
+function renderTray(id) {
+  const cur = state.stack[state.stack.length - 1];
+  const p = PAIRS.find(x => x.id === id);
+  const cSide = p.anchor === "usi" ? "right" : "left";
+  const pool = p.anchor === "usi" ? "home" : "usi";
+  const q = cur.q.trim().toLowerCase();
+  $("tray-label").style.display = cur.searchOnly ? "none" : "";
+  $("sel-search").style.marginTop = cur.searchOnly ? "16px" : "";
+  $("tray-label").textContent = q ? "Search results" : "Suggested courses";
+  const list = q
+    ? Object.keys(C).filter(k => sideOf(k) === pool &&
+        (C[k].name.toLowerCase().includes(q) || C[k].faculty.toLowerCase().includes(q)))
+    : cur.searchOnly ? [] : p.candidates;
+  const free = list.filter(k => !cur.picked.includes(k));
+  const idle = !q && cur.searchOnly;
+  const msg = !list.length && q ? "No courses match your search."
+    : q ? "All matching courses are connected." : "All courses connected";
+  $("sel-search").placeholder = `Search ${pool === "home" ? "home university" : "USI"} courses…`;
+  $("sel-tray").innerHTML = free.map(k => `<div class="drag-src" data-k="${k}">${piece(k, cSide)}</div>`).join("")
+    || (idle ? "" : `<div class="empty-tray">${msg}</div>`);
+  $("sel-tray").style.minHeight = idle ? "0" : "";
+  document.querySelectorAll("#sel-tray .drag-src").forEach(el =>
+    el.addEventListener("pointerdown", e => startDrag(e, el, cur, id)));
+}
+
+let dragging = false;
+function startDrag(e, el, cur, id) {
+  if (e.button > 0) return;
+  e.preventDefault();
+  const rect = el.getBoundingClientRect();
+  const dx = e.clientX - rect.left, dy = e.clientY - rect.top;
+  const startX = e.clientX, startY = e.clientY;
+  const key = el.dataset.k, attached = !!el.dataset.attached;
+  let ghost = null, over = false;
+  const slotEl = $("slot");
+
+  const overSlot = (x, y) => {
+    const r = slotEl.getBoundingClientRect(), pad = 30;
+    return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
+  };
+  const move = ev => {
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+      dragging = true;
+      document.body.classList.add("dragging");
+      ghost = el.cloneNode(true);
+      ghost.classList.add("ghost");
+      ghost.classList.remove("snap");
+      ghost.style.width = rect.width + "px";
+      document.body.appendChild(ghost);
+      el.classList.add("lifted");
+    }
+    ghost.style.left = ev.clientX - dx + "px";
+    ghost.style.top = ev.clientY - dy + "px";
+    over = overSlot(ev.clientX, ev.clientY);
+    slotEl.classList.toggle("hot", over && !attached);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", up);
+    document.body.classList.remove("dragging");
+    setTimeout(() => dragging = false, 50);
+    if (!ghost) { toast(attached ? "Drag it out of the slot to disconnect." : "Drag the piece into the slot to connect it."); return; }
+    if (over && !attached) {
+      ghost.remove();
+      cur.picked = [...cur.picked, key];
+      cur.snap = key;
+      renderSelect(id);
+    } else if (!over && attached) {
+      ghost.remove();
+      cur.picked = cur.picked.filter(k => k !== key);
+      renderSelect(id);
+    } else {
+      ghost.classList.add("returning");
+      ghost.style.left = rect.left + "px";
+      ghost.style.top = rect.top + "px";
+      slotEl.classList.remove("hot");
+      setTimeout(() => { ghost.remove(); el.classList.remove("lifted"); }, 200);
+    }
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+}
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+// Wiring
+$("back").onclick = back;
+$("search").addEventListener("input", e => { state.query = e.target.value; renderFind(); });
+$("sel-search").addEventListener("input", e => {
+  const cur = state.stack[state.stack.length - 1];
+  cur.q = e.target.value; renderTray(cur.pair);
+});
+document.querySelectorAll(".filter").forEach(b => b.onclick = () => {
+  state.filters[b.dataset.filter] = !state.filters[b.dataset.filter]; renderFind();
+});
+$("confirm").onclick = () => {
+  const cur = state.stack[state.stack.length - 1];
+  const p = PAIRS.find(x => x.id === cur.pair);
+  p[p.anchor === "usi" ? "home" : "usi"] = [...cur.picked];
+  const reg = registered.find(r => r.pair === p.id);
+  if (reg) reg.status = cur.picked.length ? "approved" : "pending";
+  state.stack.pop();
+  if (state.stack[state.stack.length - 1]?.screen === "details") state.stack.pop();
+  show("details", { pair: p.id });
+  toast(cur.picked.length ? "Match saved." : "Saved with no equivalence.");
+};
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => {
+  const t = b.dataset.tab;
+  if (t === "home") show("home", { reset: true });
+  else if (t === "courses") show("find", { reset: true });
+  else show("na", { reset: true, tab: t, title: b.textContent.trim() });
+});
+show("home", { reset: true });
+</script>
+</body>
+</html>
